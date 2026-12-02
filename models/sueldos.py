@@ -188,26 +188,50 @@ class HR_Sueldos(models.Model):
     def write(self, vals):
         for record in self:
             if record.validar:
-                # Verificar si el mes actual coincide con el mes del registro
-                current_month_year = f"{datetime.now().month:02d}{datetime.now().year}"
-                if record.month_year != current_month_year:
-                    raise UserError(_('No se puede editar una nómina validada de un mes diferente al actual.'))
+                # Obtener la fecha actual
+                now = datetime.now()
+                
+                # Calcular el último día permitido para edición (día 8 del mes siguiente)
+                if now.month == 12:
+                    # Si estamos en diciembre, el mes siguiente es enero del próximo año
+                    fecha_limite = datetime(now.year + 1, 1, 8)
+                else:
+                    # Para cualquier otro mes
+                    fecha_limite = datetime(now.year, now.month + 1, 8)
+                
+                # Verificar si estamos dentro del período permitido de edición
+                # El período permitido es desde el primer día del mes actual hasta el día 8 del mes siguiente
+                fecha_inicio_mes = datetime(now.year, now.month, 1)
+                
+                # Verificar que el registro corresponda al mes actual o al mes anterior (si estamos en los primeros 8 días)
+                month_year_actual = f"{now.month:02d}{now.year}"
+                
+                # Calcular el mes anterior
+                if now.month == 1:
+                    mes_anterior = f"12{now.year - 1}"
+                else:
+                    mes_anterior = f"{now.month - 1:02d}{now.year}"
+                
+                # Determinar si el registro es editable
+                es_mes_actual = record.month_year == month_year_actual
+                es_mes_anterior_en_periodo = (record.month_year == mes_anterior and now.day <= 8)
+                
+                if not (es_mes_actual or es_mes_anterior_en_periodo):
+                    raise UserError(_('No se puede editar una nómina validada fuera del período permitido (hasta el día 8 del mes siguiente).'))
                 
                 # Permitir ciertos campos para edición después de validar
                 allowed_fields = {'excel_file', 'file_name', 'fecha', 'observaciones'}
                 
                 # Verificar si se está actualizando desde el botón "Actualizar"
-                # Esto se detecta cuando se escriben campos relacionados con la nómina
                 is_update = any(field in vals for field in ['nomina_id', 'nomina_id_base', 'nomina_id_bonos'])
                 
                 if is_update:
                     # Si es una actualización, permitimos todos los cambios
-                    # No hacemos ninguna restricción adicional
                     pass
                 elif not all(field in allowed_fields for field in vals.keys()):
                     raise UserError(_('No se puede editar una nómina validada excepto observaciones y archivos.'))
                         
-        return super(HR_Sueldos, self).write(vals) 
+        return super(HR_Sueldos, self).write(vals)
 
     def html_to_lines(self, html_content):
         """Convierte HTML a lista de líneas, manejando <br> y <p> como saltos de línea"""
@@ -485,18 +509,37 @@ class HR_Sueldos(models.Model):
 
     def action_actualizar_nomina(self):
         """Actualiza los datos de la nómina manteniendo el estado de validación"""
-        # Verificar que sea el mes actual
-        current_month_year = f"{datetime.now().month:02d}{datetime.now().year}"
-        if self.month_year != current_month_year:
-            raise UserError(_('No se puede actualizar una nómina de un mes diferente al actual.'))
+        now = datetime.now()
         
+        # Verificar que sea el mes actual o el mes anterior (si estamos en los primeros 8 días)
+        month_year_actual = f"{now.month:02d}{now.year}"
+        
+        # Calcular el mes anterior
+        if now.month == 1:
+            mes_anterior = f"12{now.year - 1}"
+        else:
+            mes_anterior = f"{now.month - 1:02d}{now.year}"
+        
+        es_mes_actual = self.month_year == month_year_actual
+        es_mes_anterior_en_periodo = (self.month_year == mes_anterior and now.day <= 8)
+        
+        if not (es_mes_actual or es_mes_anterior_en_periodo):
+            raise UserError(_('No se puede actualizar una nómina fuera del período permitido (hasta el día 8 del mes siguiente).'))
+        
+        # Resto del código permanece igual...
         # Actualizar la fecha de la nómina
         self.write({'fecha': fields.Date.today()})
         
-        # Obtener el primer y último día del mes actual
-        now = datetime.now()
-        first_day = now.replace(day=1)
-        last_day = (now.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+        # Obtener el primer y último día del mes correspondiente a la nómina
+        # Parsear month_year para obtener mes y año
+        mes_nomina = int(self.month_year[:2])
+        año_nomina = int(self.month_year[2:])
+        
+        first_day = datetime(año_nomina, mes_nomina, 1)
+        if mes_nomina == 12:
+            last_day = datetime(año_nomina, 12, 31)
+        else:
+            last_day = datetime(año_nomina, mes_nomina + 1, 1) - timedelta(days=1)
         
         # Limpiar líneas existentes
         self.nomina_id.unlink()
