@@ -89,8 +89,8 @@ class HR_Sueldos(models.Model):
             ])
             
             for ausencia in ausencias:
-                start_date = max(ausencia.date_from, first_day)
-                end_date = min(ausencia.date_to, last_day)
+                start_date = max(ausencia.date_from.date(), first_day.date())
+                end_date = min(ausencia.date_to.date(), last_day.date())
                 licencia_dias += (end_date - start_date).days + 1
             
             # Calcular horas de permisos (holiday_status_id = 5)
@@ -566,8 +566,8 @@ class HR_Sueldos(models.Model):
             ])
             
             for ausencia in ausencias:
-                start_date = max(ausencia.date_from, first_day)
-                end_date = min(ausencia.date_to, last_day)
+                start_date = max(ausencia.date_from.date(), first_day.date())
+                end_date = min(ausencia.date_to.date(), last_day.date())
                 licencia_dias += (end_date - start_date).days + 1
             
             # Calcular horas de permisos (holiday_status_id = 5)
