@@ -295,7 +295,7 @@ class HR_Sueldos(models.Model):
         # Escribir encabezados
         headers = [
             'Empleado', 'RUT', 'Días Trabajados', 'Días Ausentes', 'Licencia (días)', 
-            'Permisos', 'Préstamo', 'Pensión', 'Pedido Gas',
+            'Permisos', 'Préstamo', 'Pensión', 'Pedido Gas', 'Seguro',
             'Sueldo Base', 'Bono Producción', 'Bono Responsabilidad',
             'Bono Taller', 'Comisión', 'Bono Puntualidad', 'Bono Asistencia',
             'Movilización', 'Colación', 'Bono Cumplimiento', 'Bono Estudios',
@@ -327,7 +327,8 @@ class HR_Sueldos(models.Model):
                     'permisos': linea.permisos,
                     'prestamo': linea.prestamo,
                     'pension': linea.pension,
-                    'pedido_gas': linea.pedido_gas
+                    'pedido_gas': linea.pedido_gas,
+                    'seguro': linea.seguro
                 }
             
             # Procesar nomina_id_base (segunda pestaña)
@@ -373,26 +374,27 @@ class HR_Sueldos(models.Model):
                 worksheet.write(row, 6, data.get('prestamo', 0), data_format)
                 worksheet.write(row, 7, data.get('pension', 0), data_format)
                 worksheet.write(row, 8, data.get('pedido_gas', 0), data_format)
-                worksheet.write(row, 9, data.get('sueldo_base', 0), data_format)
-                worksheet.write(row, 10, data.get('b_produccion', 0), data_format)
-                worksheet.write(row, 11, data.get('b_responsabilidad', 0), data_format)
-                worksheet.write(row, 12, data.get('b_resp_taller', 0), data_format)
-                worksheet.write(row, 13, data.get('comision', 0), data_format)
-                worksheet.write(row, 14, data.get('b_puntualidad', 0), data_format)
-                worksheet.write(row, 15, data.get('b_asistencia', 0), data_format)
-                worksheet.write(row, 16, data.get('movilizacion', 0), data_format)
-                worksheet.write(row, 17, data.get('colacion', 0), data_format)
-                worksheet.write(row, 18, data.get('b_cumplimiento', 0), data_format)
-                worksheet.write(row, 19, data.get('b_estudio', 0), data_format)
-                worksheet.write(row, 20, data.get('b_est_trabajador', 0), data_format)
-                worksheet.write(row, 21, data.get('b_est_especial', 0), data_format)
-                worksheet.write(row, 22, data.get('b_antiguedad', 0), data_format)
-                worksheet.write(row, 23, data.get('b_vacaciones', 0), data_format)
-                worksheet.write(row, 24, data.get('b_terreno', 0), data_format)
-                worksheet.write(row, 25, data.get('viatico', 0), data_format)
-                worksheet.write(row, 26, data.get('b_dia_trabajo', 0), data_format)
-                worksheet.write(row, 27, data.get('aguinaldo', 0), data_format)
-                worksheet.write(row, 28, data.get('b_productividad', 0), data_format)
+                worksheet.write(row, 9, data.get('seguro', 0), data_format)
+                worksheet.write(row, 10, data.get('sueldo_base', 0), data_format)
+                worksheet.write(row, 11, data.get('b_produccion', 0), data_format)
+                worksheet.write(row, 12, data.get('b_responsabilidad', 0), data_format)
+                worksheet.write(row, 13, data.get('b_resp_taller', 0), data_format)
+                worksheet.write(row, 14, data.get('comision', 0), data_format)
+                worksheet.write(row, 15, data.get('b_puntualidad', 0), data_format)
+                worksheet.write(row, 16, data.get('b_asistencia', 0), data_format)
+                worksheet.write(row, 17, data.get('movilizacion', 0), data_format)
+                worksheet.write(row, 18, data.get('colacion', 0), data_format)
+                worksheet.write(row, 19, data.get('b_cumplimiento', 0), data_format)
+                worksheet.write(row, 20, data.get('b_estudio', 0), data_format)
+                worksheet.write(row, 21, data.get('b_est_trabajador', 0), data_format)
+                worksheet.write(row, 22, data.get('b_est_especial', 0), data_format)
+                worksheet.write(row, 23, data.get('b_antiguedad', 0), data_format)
+                worksheet.write(row, 24, data.get('b_vacaciones', 0), data_format)
+                worksheet.write(row, 25, data.get('b_terreno', 0), data_format)
+                worksheet.write(row, 26, data.get('viatico', 0), data_format)
+                worksheet.write(row, 27, data.get('b_dia_trabajo', 0), data_format)
+                worksheet.write(row, 28, data.get('aguinaldo', 0), data_format)
+                worksheet.write(row, 29, data.get('b_productividad', 0), data_format)
                 row += 1
                 
    
@@ -683,6 +685,7 @@ class HR_Nomina(models.Model):
     prestamo = fields.Integer(string='Préstamo', default=0)
     pension = fields.Integer(string='Pensión alimenticia', default=0)
     pedido_gas = fields.Integer(string='Pedido de gas', default=0)
+    seguro = fields.Integer(string='Seguro', default=0)
 
     sueldo_base = fields.Integer(string='Sueldo base', default=0)
     b_produccion = fields.Integer(string='Bono por producción', default=0)
