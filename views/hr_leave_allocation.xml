@@ -9,6 +9,9 @@
                 <field name="remaining_days_display" string="Días Disponibles"
                        class="fw-bold" decoration-danger="remaining_days_display == '0'"/>
             </xpath>
+            <xpath expr="//field[@name='duration_display']" position="attributes">
+                <attribute name="invisible">1</attribute>
+            </xpath>
         </field>
     </record>
 </odoo> 
