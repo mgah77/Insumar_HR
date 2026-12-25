@@ -4,6 +4,8 @@ from datetime import date, datetime
 from dateutil.relativedelta import relativedelta
 
 from odoo import api, fields, models, _
+from odoo.addons.resource.models.resource import HOURS_PER_DAY
+from odoo.tools.float_utils import float_round
 from odoo.exceptions import ValidationError
 
 
@@ -208,3 +210,47 @@ class HrLeaveAllocation(models.Model):
         others = self - hire_allocations
         if others:
             super(HrLeaveAllocation, others)._end_of_year_accrual()
+
+
+    remaining_days_display = fields.Char(
+        string="Días Disponibles",
+        compute="_compute_remaining_days_display",
+        help="Días aún disponibles en esta asignación (asignados menos tomados),"
+             " con el mismo cálculo que el botón 'Time Off' de la ficha del empleado.",
+    )
+
+
+    @api.depends('employee_id', 'holiday_status_id', 'state',
+                 'number_of_days', 'number_of_hours_display',
+                 'date_from', 'date_to',
+                 'taken_leave_ids.number_of_days', 'taken_leave_ids.state')
+    def _compute_remaining_days_display(self):
+        # Solo las asignaciones validadas aportan saldo; el resto muestra "-"
+        for allocation in self:
+            if allocation.state != 'validate' or not allocation.employee_id:
+                allocation.remaining_days_display = "-"
+
+        validated = self.filtered(
+            lambda a: a.state == 'validate' and a.employee_id)
+        if not validated:
+            return
+
+        # Mismo cálculo que hr.employee._compute_allocation_remaining_display
+        # (el botón "Time Off" de la ficha del empleado): se llama SIN el
+        # contexto ignore_future para que también cuenten las ausencias
+        # aprobadas que empiezan en el futuro.
+        days_per_allocation = validated.holiday_status_id\
+            ._get_employees_days_per_allocation(validated.employee_id.ids)
+
+        for allocation in validated:
+            allocation_days = days_per_allocation[allocation.employee_id.id][allocation.holiday_status_id][allocation]
+
+            if allocation.type_request_unit == 'hour':
+                # Para tipos por hora el cálculo interno devuelve horas;
+                # se convierten a días como en la ficha del empleado.
+                hours_per_day = allocation.employee_id.sudo().resource_calendar_id.hours_per_day or HOURS_PER_DAY
+                remaining = allocation_days['virtual_remaining_leaves'] / hours_per_day
+            else:
+                remaining = allocation_days['virtual_remaining_leaves']
+
+            allocation.remaining_days_display = "%g" % float_round(remaining, precision_digits=2)

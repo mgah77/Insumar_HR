@@ -15,6 +15,7 @@
          'views/hr_leave_views.xml',
          'views/sueldos.xml',
          'views/hr_leave_accrual_views.xml',
+         'views/hr_leave_allocation.xml',
          'data/cron_administrativos.xml',
          'data/cron_progresivos.xml'        
 ],
