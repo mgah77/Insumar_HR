@@ -666,6 +666,107 @@ class HR_Sueldos(models.Model):
             }
         }
 
+    def action_actualizar_ausencias(self):
+        """Actualiza SOLO las columnas de ausencias de las líneas existentes de la
+        nómina (días trabajados, días ausentes, licencia, inicio de licencia y
+        permisos), recalculándolas desde las licencias/permisos validados (hr.leave).
+        NO borra ni recrea las líneas: el resto de las celdas (préstamo, pensión,
+        pedido de gas, seguro y todo el contenido de las páginas 2 y 3) se conserva
+        tal cual, incluyendo las modificaciones manuales del usuario.
+        Usar antes de validar la nómina, p.ej. si se agregó una ausencia después
+        de crear la nómina."""
+        self.ensure_one()
+
+        if not self.nomina_id:
+            raise UserError(_('La nómina no tiene líneas que actualizar.'))
+
+        # Mes y año de la nómina (MMYYYY) sobre la que se está trabajando
+        if not self.month_year:
+            now = datetime.now()
+            self.month_year = f"{now.month:02d}{now.year}"
+        mes_nomina = int(self.month_year[:2])
+        anio_nomina = int(self.month_year[2:])
+
+        first_day = datetime(anio_nomina, mes_nomina, 1)
+        if mes_nomina == 12:
+            last_day = datetime(anio_nomina, 12, 31)
+        else:
+            last_day = datetime(anio_nomina, mes_nomina + 1, 1) - timedelta(days=1)
+
+        for linea in self.nomina_id:
+            emp = linea.empleado_id
+            if not emp:
+                continue
+
+            # ---- Licencias (holiday_status_id = 2) ----
+            licencia_dias = 0
+            ausencias = self.env['hr.leave'].search([
+                ('employee_id', '=', emp.id),
+                ('holiday_status_id', '=', 2),  # Licencias
+                ('state', '=', 'validate'),
+                ('date_from', '<=', last_day),
+                ('date_to', '>=', first_day)
+            ])
+
+            for ausencia in ausencias:
+                # Se normaliza a fecha (sin horas) para que la componente horaria
+                # (p.ej. las 20:00) de date_from/date_to no altere el conteo de días
+                start_date = max(ausencia.date_from, first_day).date()
+                end_date = min(ausencia.date_to, last_day).date()
+                licencia_dias += (end_date - start_date).days + 1
+
+            # ---- Permisos en horas (holiday_status_id = 5) ----
+            permisos_horas = 0
+            permisos = self.env['hr.leave'].search([
+                ('employee_id', '=', emp.id),
+                ('holiday_status_id', '=', 5),  # Permisos horas
+                ('state', '=', 'validate'),
+                ('date_from', '<=', last_day),
+                ('date_to', '>=', first_day)
+            ])
+
+            for permiso in permisos:
+                start_datetime = max(permiso.date_from, first_day)
+                end_datetime = min(permiso.date_to, last_day)
+                if end_datetime > start_datetime:
+                    permisos_horas += (end_datetime - start_datetime).total_seconds() / 3600
+
+            # ---- Permisos en días (holiday_status_id = 6) ----
+            permisos_dias = 0
+            permisos_d = self.env['hr.leave'].search([
+                ('employee_id', '=', emp.id),
+                ('holiday_status_id', '=', 6),  # Permisos días
+                ('state', '=', 'validate'),
+                ('date_from', '<=', last_day),
+                ('date_to', '>=', first_day)
+            ])
+
+            for permiso in permisos_d:
+                start_date = max(permiso.date_from, first_day).date()
+                end_date = min(permiso.date_to, last_day).date()
+                permisos_dias += (end_date - start_date).days + 1
+
+            permisos_name = f"{permisos_dias} d / {permisos_horas} h"
+
+            # SOLO columnas de ausencias. El resto de la línea se conserva tal cual.
+            linea.write({
+                'dias_trabajados': 30 - licencia_dias - permisos_dias,
+                'dias_ausentes': licencia_dias + permisos_dias,
+                'licencia': licencia_dias,
+                'comienzo': ausencias[0].date_from.date() if ausencias else False,
+                'permisos': permisos_name,
+            })
+
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': _('Ausencias actualizadas'),
+                'message': _('Se actualizaron los días de licencia y permisos sin modificar el resto de las celdas.'),
+                'sticky': False,
+            }
+        }
+
 class HR_Nomina(models.Model):
     _name = 'hr.nomina'
     _description = 'Nómina'
