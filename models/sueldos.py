@@ -782,7 +782,14 @@ class HR_Sueldos(models.Model):
                 'title': _('Ausencias actualizadas'),
                 'message': _('Se actualizaron los días de licencia y permisos sin modificar el resto de las celdas.'),
                 'sticky': False,
-            }
+                'next': {
+                    'type': 'ir.actions.act_window',
+                    'res_model': 'hr.sueldos',
+                    'res_id': self.id,
+                    'view_mode': 'form',
+                    'target': 'current',
+                },
+            },
         }
 
 class HR_Nomina(models.Model):
