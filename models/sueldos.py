@@ -105,8 +105,9 @@ class HR_Sueldos(models.Model):
             
             for permiso in permisos:
                 # Calcular horas del permiso que caen dentro del mes actual
-                start_datetime = max(permiso.date_from, first_day)
-                end_datetime = min(permiso.date_to, last_day)
+                start_date = max(permiso.date_from, first_day).date()
+                end_date = min(permiso.date_to, last_day).date()
+                permisos_dias += (end_date - start_date).days + 1
                 
                 # Calcular diferencia en horas
                 delta = end_datetime - start_datetime
@@ -126,7 +127,8 @@ class HR_Sueldos(models.Model):
                 start_date = max(permiso.date_from, first_day)
                 end_date = min(permiso.date_to, last_day)
                 permisos_dias += (end_date - start_date).days + 1
-                
+
+            licencia_dias, permisos_dias = self._tope_30_dias(licencia_dias, permisos_dias)    
             permisos_name = f"{permisos_dias} d / {permisos_horas} h"
 
             prestamo_valor = 0
@@ -581,8 +583,9 @@ class HR_Sueldos(models.Model):
             ])
             
             for permiso in permisos:
-                start_datetime = max(permiso.date_from, first_day)
-                end_datetime = min(permiso.date_to, last_day)
+                start_date = max(permiso.date_from, first_day).date()
+                end_date = min(permiso.date_to, last_day).date()
+                permisos_dias += (end_date - start_date).days + 1
                 delta = end_datetime - start_datetime
                 permisos_horas += delta.total_seconds() / 3600
             
@@ -600,7 +603,8 @@ class HR_Sueldos(models.Model):
                 start_date = max(permiso.date_from, first_day)
                 end_date = min(permiso.date_to, last_day)
                 permisos_dias += (end_date - start_date).days + 1
-                
+
+            licencia_dias, permisos_dias = self._tope_30_dias(licencia_dias, permisos_dias)    
             permisos_name = f"{permisos_dias} d / {permisos_horas} h"
 
             # Calcular préstamos activos
@@ -665,6 +669,19 @@ class HR_Sueldos(models.Model):
                 'sticky': False,
             }
         }
+
+    @api.model
+    def _tope_30_dias(self, licencia_dias, permisos_dias):
+        """Tope de 30 días, que es la base de cálculo de la nómina. En meses de
+        31 días, una licencia que cubre todo el mes suma 31 días de calendario
+        y dejaría dias_trabajados = -1. El excedente por sobre 30 se descuenta
+        primero de la licencia y, si queda resto, de los permisos en días."""
+        total = licencia_dias + permisos_dias
+        if total <= 30:
+            return licencia_dias, permisos_dias
+        exceso = total - 30
+        descuento = min(exceso, licencia_dias)
+        return licencia_dias - descuento, permisos_dias - (exceso - descuento)
 
     def action_actualizar_ausencias(self):
         """Actualiza SOLO las columnas de ausencias de las líneas existentes de la
@@ -746,6 +763,7 @@ class HR_Sueldos(models.Model):
                 end_date = min(permiso.date_to, last_day).date()
                 permisos_dias += (end_date - start_date).days + 1
 
+            licencia_dias, permisos_dias = self._tope_30_dias(licencia_dias, permisos_dias)
             permisos_name = f"{permisos_dias} d / {permisos_horas} h"
 
             # SOLO columnas de ausencias. El resto de la línea se conserva tal cual.
